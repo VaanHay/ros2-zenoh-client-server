@@ -1,0 +1,304 @@
+# import rclpy
+# from rclpy.node import Node
+# from std_msgs.msg import String
+# import speech_recognition as sr
+
+# class GoogleSpeechNode(Node):
+#     def __init__(self):
+#         super().__init__('google_speech_node')
+#         self.text_pub = self.create_publisher(String, '/robot_01/text/send', 10)
+#         self.recognizer = sr.Recognizer()
+#         self.microphone = sr.Microphone()
+
+#         self.get_logger().info("Đang đo độ ồn môi trường (vui lòng giữ im lặng 1-2s)...")
+#         with self.microphone as source:
+#             self.recognizer.adjust_for_ambient_noise(source, duration=1.5)
+#             self.recognizer.energy_threshold += 150 
+            
+#         self.get_logger().info("SẴN SÀNG - Bắt đầu lắng nghe (Google Web Speech)...")
+#         self.stop_listening = self.recognizer.listen_in_background(
+#             self.microphone, self.audio_callback
+#         )
+
+#     def audio_callback(self, recognizer, audio):
+#         try:
+#             text = recognizer.recognize_google(audio, language="vi-VN")
+#             self.get_logger().info(f"Đã nghe: {text}")
+#             self.text_pub.publish(String(data=text))
+#         except sr.UnknownValueError:
+#             pass
+#         except sr.RequestError as e:
+#             self.get_logger().error(f"Lỗi API Google: {e}")
+
+#     def destroy_node(self):
+#         self.stop_listening(wait_for_stop=False)
+#         super().destroy_node()
+
+# def main(args=None):
+#     rclpy.init(args=args)
+#     node = GoogleSpeechNode()
+#     try:
+#         rclpy.spin(node)
+#     except KeyboardInterrupt:
+#         pass
+#     finally:
+#         node.destroy_node()
+#         if rclpy.ok():
+#             rclpy.shutdown()
+
+# if __name__ == '__main__':
+#     main()
+
+
+import rclpy
+from rclpy.node import Node
+from std_msgs.msg import String
+
+import speech_recognition as sr
+import time
+
+
+class GoogleSpeechNode(Node):
+
+    def __init__(self):
+
+        super().__init__('google_speech_node')
+
+        # ==========================================
+        # ROS 2 PUBLISHER
+        # ==========================================
+
+        self.text_pub = self.create_publisher(
+            String,
+            '/robot_01/text/send',
+            10
+        )
+
+        # ==========================================
+        # LANGUAGE CONFIGURATION
+        # ==========================================
+
+        # Must select language when starting the node
+        self.declare_parameter('language', '')
+
+        selected_language = str(
+            self.get_parameter('language').value
+        ).strip()
+
+        self.language_map = {
+            'vi': ('vi-VN', 'Vietnamese'),
+            'en': ('en-US', 'English'),
+            'tw': ('zh-TW', 'Chinese (Taiwan)')
+        }
+
+        if selected_language not in self.language_map:
+
+            self.get_logger().error(
+                'Invalid language! '
+                'Select one: vi, en, tw'
+            )
+
+            raise ValueError(
+                'Language is required: vi, en, tw'
+            )
+
+        self.language, self.language_name = (
+            self.language_map[selected_language]
+        )
+
+        self.get_logger().info(
+            '========================================'
+        )
+
+        self.get_logger().info(
+            f'LANGUAGE: {self.language_name}'
+        )
+
+        self.get_logger().info(
+            f'LANGUAGE CODE: {self.language}'
+        )
+
+        self.get_logger().info(
+            '========================================'
+        )
+
+        # ==========================================
+        # SPEECH RECOGNITION
+        # ==========================================
+
+        self.recognizer = sr.Recognizer()
+        self.microphone = sr.Microphone()
+
+        # ==========================================
+        # MICROPHONE CALIBRATION
+        # ==========================================
+
+        self.get_logger().info(
+            'CALIBRATING: Measuring ambient noise...'
+        )
+
+        with self.microphone as source:
+
+            self.recognizer.adjust_for_ambient_noise(
+                source,
+                duration=1.5
+            )
+
+            self.recognizer.energy_threshold += 150
+
+        self.get_logger().info(
+            f'ENERGY THRESHOLD: '
+            f'{self.recognizer.energy_threshold:.2f}'
+        )
+
+        # ==========================================
+        # START BACKGROUND LISTENING
+        # ==========================================
+
+        self.get_logger().info(
+            'READY: Google Speech Recognition'
+        )
+
+        self.get_logger().info(
+            f'STATUS: LISTENING ({self.language})'
+        )
+
+        self.stop_listening = (
+            self.recognizer.listen_in_background(
+                self.microphone,
+                self.audio_callback
+            )
+        )
+
+    # ==============================================
+    # AUDIO CALLBACK
+    # ==============================================
+
+    def audio_callback(self, recognizer, audio):
+
+        # Recording has already finished
+
+        duration = (
+            len(audio.frame_data)
+            / (audio.sample_rate * audio.sample_width)
+        )
+
+        self.get_logger().info(
+            f'STATUS: RECORDING FINISHED '
+            f'({duration:.2f}s)'
+        )
+
+        # ==========================================
+        # GOOGLE SPEECH PROCESSING
+        # ==========================================
+
+        self.get_logger().info(
+            f'STATUS: PROCESSING ({self.language})'
+        )
+
+        start_time = time.monotonic()
+
+        try:
+
+            text = recognizer.recognize_google(
+                audio,
+                language=self.language
+            )
+
+            processing_time = (
+                time.monotonic() - start_time
+            )
+
+            # ======================================
+            # TRANSCRIPT
+            # ======================================
+
+            self.get_logger().info(
+                f'STATUS: COMPLETED '
+                f'({processing_time:.2f}s)'
+            )
+
+            self.get_logger().info(
+                f'TRANSCRIPT [{self.language}]: {text}'
+            )
+
+            # ======================================
+            # ROS 2 PUBLISH
+            # ======================================
+
+            self.text_pub.publish(
+                String(data=text)
+            )
+
+        except sr.UnknownValueError:
+
+            self.get_logger().warning(
+                'STATUS: NO RESULT - Speech not recognized'
+            )
+
+        except sr.RequestError as e:
+
+            self.get_logger().error(
+                f'STATUS: GOOGLE API ERROR - {e}'
+            )
+
+        except Exception as e:
+
+            self.get_logger().error(
+                f'STATUS: ERROR - {e}'
+            )
+
+        finally:
+
+            self.get_logger().info(
+                f'STATUS: LISTENING ({self.language})'
+            )
+
+    # ==============================================
+    # SHUTDOWN
+    # ==============================================
+
+    def destroy_node(self):
+
+        if hasattr(self, 'stop_listening'):
+
+            self.stop_listening(
+                wait_for_stop=False
+            )
+
+        super().destroy_node()
+
+
+# ==============================================
+# MAIN
+# ==============================================
+
+def main(args=None):
+
+    rclpy.init(args=args)
+
+    node = None
+
+    try:
+
+        node = GoogleSpeechNode()
+
+        rclpy.spin(node)
+
+    except KeyboardInterrupt:
+
+        pass
+
+    finally:
+
+        if node is not None:
+
+            node.destroy_node()
+
+        if rclpy.ok():
+
+            rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main()

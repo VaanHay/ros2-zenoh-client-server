@@ -1,0 +1,26 @@
+# ROS 2 generated files
+build/
+install/
+log/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+.venv_backup/
+venv/
+
+# IDE
+.vscode/
+.idea/
+
+# Sensitive information
+.env
+.env.*
+*.key
+*.pem
+
+# Temporary files
+*.log
+*.tmp

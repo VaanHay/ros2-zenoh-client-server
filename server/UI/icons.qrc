@@ -1,0 +1,30 @@
+<RCC>
+  <qresource prefix="icons">
+    <file>image/thangan_yellow.svg</file>
+    <file>image/play_outline_navy.svg</file>
+    <file>image/04_stop.svg</file>
+    <file>image/03_play.svg</file>
+    <file>image/02_send.svg</file>
+    <file>image/01_microphone.svg</file>
+    <file>image/03_refresh.png</file>
+    <file>image/02_wifi.png</file>
+    <file>image/01_copy.png</file>
+    <file>image/09_clock.svg</file>
+    <file>image/08_monitor.svg</file>
+    <file>image/07_clipboard.svg</file>
+    <file>image/06_message.svg</file>
+    <file>image/05_send.svg</file>
+    <file>image/04_camera.svg</file>
+    <file>image/03_trash.svg</file>
+    <file>image/trans.svg</file>
+    <file>image/02_microphone.svg</file>
+    <file>image/01_link.svg</file>
+    <file>image/zenoh_router_icon.png</file>
+    <file>image/video_receiver_icon.png</file>
+    <file>image/text_receiver_icon.png</file>
+    <file>image/image_receiver_icon.png</file>
+    <file>image/thangan.png</file>
+    <file>image/robotobot.png</file>
+    <file>image/Connected Network.png</file>
+  </qresource>
+</RCC>

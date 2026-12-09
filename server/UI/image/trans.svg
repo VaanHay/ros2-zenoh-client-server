@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100">
+  <title>Message icon - clean vector</title>
+  <desc>Single-color outline message bubble with three rounded text lines; transparent background.</desc>
+  <g fill="none" stroke="#0F3185" stroke-width="7.3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 27 15 H 72 C 80 15 85 20 85 28 V 66 C 85 71 83 75 79 75 C 75 70 72 68 68 69 C 62 70 60 74 60 79 C 60 83 63 86 66 88 H 27 C 19 88 15 82 15 74 V 28 C 15 20 20 15 27 15 Z"/>
+    <path d="M 33 36 H 67 M 33 49 H 67 M 33 62 H 50"/>
+  </g>
+</svg>

@@ -69,6 +69,28 @@ ros2-zenoh-client-server/
 
 ## 6. Getting Started
 
+This section provides instructions for installing, configuring, and running
+the client–server communication system.
+
+Both client and server workspaces are included in this repository and can
+be deployed separately on different machines.
+
+### 6.1. System Requirements
+
+| Component | Requirement |
+|-----------|-------------|
+| Operating System | Ubuntu 22.04 |
+| ROS Version | ROS 2 Humble |
+| Programming Language | Python 3.10 |
+| Communication Middleware | Zenoh |
+| Network | Network connectivity between client and server |
+| AI Agent Framework | OpenClaw |
+| AI Model Runtime | Ollama |
+
+OpenClaw and Ollama are required for AI agent functionality on the server side.
+
+### 6.2. Clone the Repository
+
 Clone the complete repository:
 
 ```bash
@@ -76,8 +98,10 @@ git clone https://github.com/VaanHay/ros2-zenoh-client-server.git
 cd ros2-zenoh-client-server
 ```
 
-The repository contains both client and server workspaces, which can be deployed separately on different machines.
+The repository contains two independent ROS 2 workspaces:
 
-Detailed installation, configuration, and operation instructions will be provided in their respective directories.
+- `client/`: Client-side workspace.
+- `server/`: Server-side workspace.
 
-
+Follow the installation and configuration instructions below
+for each workspace.

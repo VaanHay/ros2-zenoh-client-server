@@ -24,3 +24,6 @@ venv/
 # Temporary files
 *.log
 *.tmp
+
+# Server runtime data
+server/received_images/

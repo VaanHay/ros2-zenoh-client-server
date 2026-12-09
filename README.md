@@ -105,3 +105,114 @@ The repository contains two independent ROS 2 workspaces:
 
 Follow the installation and configuration instructions below
 for each workspace.
+
+### 6.3. Client Setup
+
+The client workspace handles text, image, and video transmission,
+speech recognition, graphical user interaction, and responses
+from the server.
+
+The following instructions assume that Ubuntu 22.04 and
+ROS 2 Humble are already installed.
+
+#### 6.3.1. Install System Dependencies
+
+Install the required system packages:
+
+```bash
+sudo apt update
+
+sudo apt install -y \
+    python3-pip \
+    python3-colcon-common-extensions \
+    python3-rosdep \
+    python3-pyqt5 \
+    python3-pyqt5.qtsvg \
+    python3-opencv \
+    python3-numpy \
+    python3-pyaudio \
+    libportaudio2
+```
+
+#### 6.3.2. Install Python Dependencies
+
+Install the Python libraries required for communication,
+speech recognition, and audio processing:
+
+```bash
+python3 -m pip install --user \
+    "numpy<2" \
+    eclipse-zenoh==1.10.1 \
+    SpeechRecognition==3.17.0 \
+    onnxruntime==1.23.2 \
+    huggingface_hub==2.4.0 \
+    transformers==5.20.2
+```
+
+The client uses the system Python environment.
+A separate Python virtual environment is not required.
+
+#### 6.3.3. Build the Client Workspace
+
+Navigate to the client workspace:
+
+```bash
+cd ~/ros2-zenoh-client-server/client
+```
+
+Source the ROS 2 environment:
+
+```bash
+source /opt/ros/humble/setup.bash
+```
+
+Initialize rosdep if it has not been initialized:
+
+```bash
+sudo rosdep init
+```
+
+Install ROS 2 package dependencies:
+
+```bash
+rosdep update
+rosdep install --from-paths src --ignore-src -r -y
+```
+
+Build the workspace:
+
+```bash
+colcon build --symlink-install
+```
+
+Source the workspace:
+
+```bash
+source install/setup.bash
+```
+
+#### 6.3.4. Verify the Installation
+
+Verify the required Python libraries:
+
+```bash
+python3 -c "import zenoh, cv2, numpy, PyQt5, pyaudio, speech_recognition, onnxruntime, huggingface_hub, transformers; print('Dependencies OK')"
+```
+
+Verify the installed ROS 2 packages:
+
+```bash
+ros2 pkg list | grep -E 'ros2_zenoh_.*_client|client_receive_server'
+```
+
+The following packages should be available:
+
+- `ros2_zenoh_text_client`
+- `ros2_zenoh_image_client`
+- `ros2_zenoh_video_client`
+- `ros2_zenoh_voice_client`
+- `ros2_zenoh_command_client`
+- `client_receive_server`
+
+Before running the client, complete the network configuration
+described in Section 6.5.

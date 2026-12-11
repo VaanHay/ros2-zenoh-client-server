@@ -1616,3 +1616,308 @@ command execution permissions.
 The complete integration between ROS 2, Zenoh,
 OpenClaw, and Ollama will be verified after starting
 the system as described in Sections 6.7 and 6.8.
+
+### 6.7. Running the System
+
+After completing the installation and configuration steps,
+the client–server communication system can be started.
+
+Start the server before starting the client to ensure
+that the Zenoh Router and server-side services are available.
+
+The client and server backends and graphical user interfaces
+are executed in separate terminals.
+
+#### 6.7.1. Start AI Services
+
+Perform the following steps on the server machine.
+
+Start the Ollama service:
+
+```bash
+sudo systemctl start ollama
+```
+
+Start the OpenClaw Gateway service:
+
+```bash
+systemctl --user start openclaw-gateway.service
+```
+
+Verify that the Ollama service is running:
+
+```bash
+systemctl is-active ollama
+```
+
+Verify the OpenClaw Gateway:
+
+```bash
+openclaw gateway status
+```
+
+Ensure that both services are running before starting
+the server backend.
+
+#### 6.7.2. Start the Server Backend
+
+On the server machine, open Terminal 1.
+
+Navigate to the server workspace:
+
+```bash
+cd ~/ros2-zenoh-client-server/server
+```
+
+Source the ROS 2 environment and server workspace:
+
+```bash
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+```
+
+Configure the ROS 2 environment:
+
+```bash
+export ROS_DOMAIN_ID=73
+export ROS_LOCALHOST_ONLY=1
+```
+
+Start the server backend:
+
+```bash
+ros2 launch launch/server.launch.py
+```
+
+The server launch file automatically starts the following
+components:
+
+| Component | Function |
+|-----------|----------|
+| Zenoh Router | Client–server communication |
+| Text Receiver | Receive text data |
+| Image Receiver | Receive image data |
+| Video Receiver | Receive video data |
+| OpenClaw TUI | AI agent interaction |
+| AI Request Node | Forward requests to OpenClaw |
+| AI Response Node | Receive AI-generated responses |
+| Server Send Text | Send responses to the client |
+
+The Zenoh Router listens on TCP port 7447.
+
+The receiver nodes and OpenClaw TUI are started after
+a configured delay of 3 seconds.
+
+The AI communication nodes are started after
+a configured delay of 5 seconds.
+
+Keep this terminal running during system operation.
+
+Do not start `start_router.sh` separately when using
+the server launch file, as this may cause a port conflict.
+
+#### 6.7.3. Start the Server GUI
+
+On the server machine, open Terminal 2.
+
+Navigate to the server workspace:
+
+```bash
+cd ~/ros2-zenoh-client-server/server
+```
+
+Source the ROS 2 environment and server workspace:
+
+```bash
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+```
+
+Configure the ROS 2 environment:
+
+```bash
+export ROS_DOMAIN_ID=73
+export ROS_LOCALHOST_ONLY=1
+```
+
+Start the server graphical user interface:
+
+```bash
+python3 UI/main.py
+```
+
+The server GUI provides an interface for:
+
+- Receiving and displaying text messages.
+- Receiving and displaying images.
+- Monitoring real-time video streams.
+- Monitoring connection status.
+- Interacting with the AI agent.
+
+Keep the server GUI running during system operation.
+
+#### 6.7.4. Start the Client Backend
+
+On the client machine, open Terminal 1.
+
+Navigate to the client workspace:
+
+```bash
+cd ~/ros2-zenoh-client-server/client
+```
+
+Source the ROS 2 environment and client workspace:
+
+```bash
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+```
+
+Configure the ROS 2 environment:
+
+```bash
+export ROS_DOMAIN_ID=42
+export ROS_LOCALHOST_ONLY=1
+```
+
+Start the client backend:
+
+```bash
+ros2 launch launch/client.launch.py
+```
+
+The client launch file automatically starts the following
+ROS 2 nodes:
+
+| Node | Function |
+|------|----------|
+| zenoh_text_sender | Text transmission |
+| zenoh_image_sender | Image transmission |
+| zenoh_video_sender | Video transmission |
+| google_speech_node | Speech recognition |
+| client_receive_text | Receive responses from the server |
+
+The default speech recognition language is Vietnamese (`vi`).
+
+The text sender operates in non-interactive mode,
+allowing text messages to be submitted through the
+graphical user interface.
+
+Ensure that the microphone and camera are available
+when using speech recognition and video streaming.
+
+Keep this terminal running during system operation.
+
+#### 6.7.5. Start the Client GUI
+
+On the client machine, open Terminal 2.
+
+Navigate to the client workspace:
+
+```bash
+cd ~/ros2-zenoh-client-server/client
+```
+
+Source the ROS 2 environment and client workspace:
+
+```bash
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+```
+
+Configure the ROS 2 environment:
+
+```bash
+export ROS_DOMAIN_ID=42
+export ROS_LOCALHOST_ONLY=1
+```
+
+Start the client graphical user interface:
+
+```bash
+python3 UI/main.py
+```
+
+The client GUI provides an interface for:
+
+- Sending text messages.
+- Sending images.
+- Starting and stopping video streaming.
+- Voice-based interaction.
+- Monitoring connection status and communication latency.
+- Receiving responses from the server and AI agent.
+
+Ensure that the Zenoh endpoint is configured according
+to Section 6.5.
+
+#### 6.7.6. System Startup Summary
+
+The complete system startup sequence is summarized below:
+
+| Order | Machine | Component | Command |
+|-------|---------|-----------|---------|
+| 1 | Server | Ollama | `sudo systemctl start ollama` |
+| 2 | Server | OpenClaw Gateway | `systemctl --user start openclaw-gateway.service` |
+| 3 | Server | Server Backend | `ros2 launch launch/server.launch.py` |
+| 4 | Server | Server GUI | `python3 UI/main.py` |
+| 5 | Client | Client Backend | `ros2 launch launch/client.launch.py` |
+| 6 | Client | Client GUI | `python3 UI/main.py` |
+
+The overall system operation is organized as follows:
+
+```text
+Server Machine
+├── Ollama Service
+├── OpenClaw Gateway
+├── Terminal 1: Server Backend
+│   ├── Zenoh Router
+│   ├── Text Receiver
+│   ├── Image Receiver
+│   ├── Video Receiver
+│   ├── OpenClaw TUI
+│   ├── AI Request Node
+│   ├── AI Response Node
+│   └── Server Send Text
+│
+└── Terminal 2: Server GUI
+                │
+                │ Zenoh TCP/IP
+                │ Port 7447
+                │
+Client Machine
+├── Terminal 1: Client Backend
+│   ├── Text Sender
+│   ├── Image Sender
+│   ├── Video Sender
+│   ├── Speech Recognition
+│   └── Client Receive Text
+│
+└── Terminal 2: Client GUI
+```
+
+#### 6.7.7. Stop the System
+
+To stop the communication system:
+
+1. Close the client graphical user interface.
+2. Stop the client backend using `Ctrl+C`.
+3. Close the server graphical user interface.
+4. Stop the server backend using `Ctrl+C`.
+
+Stopping the server backend also stops the Zenoh Router
+and the ROS 2 nodes managed by the server launch file.
+
+Close the OpenClaw TUI terminal if it remains open.
+
+If the AI services are no longer required, stop them
+on the server machine:
+
+```bash
+systemctl --user stop openclaw-gateway.service
+sudo systemctl stop ollama
+```
+
+The AI services can remain running for future use.
+
+After starting the complete system, follow Section 6.8
+to verify communication and AI agent functionality.

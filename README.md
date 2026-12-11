@@ -1921,3 +1921,350 @@ The AI services can remain running for future use.
 
 After starting the complete system, follow Section 6.8
 to verify communication and AI agent functionality.
+
+### 6.8. System Verification
+
+After starting the complete system, perform the following
+tests to verify communication, graphical user interfaces,
+speech recognition, and AI agent integration.
+
+Ensure that both the client and server backends and
+graphical user interfaces are running.
+
+#### 6.8.1. System Status Verification
+
+Verify the active ROS 2 nodes on each machine.
+
+On the server machine:
+
+```bash
+cd ~/ros2-zenoh-client-server/server
+
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+
+export ROS_DOMAIN_ID=73
+export ROS_LOCALHOST_ONLY=1
+
+ros2 node list
+ros2 topic list
+```
+
+On the client machine:
+
+```bash
+cd ~/ros2-zenoh-client-server/client
+
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+
+export ROS_DOMAIN_ID=42
+export ROS_LOCALHOST_ONLY=1
+
+ros2 node list
+ros2 topic list
+```
+
+Verify that the required ROS 2 nodes and topics
+are available on each machine.
+
+Check the Zenoh Router on the server:
+
+```bash
+ss -ltnp | grep ':7447'
+```
+
+Check the connection status using the graphical
+user interfaces.
+
+#### 6.8.2. Text Communication
+
+Perform the following steps:
+
+1. Open the client GUI.
+2. Enter a text message.
+3. Send the message to the server.
+4. Verify that the message appears in the server GUI.
+5. Verify the acknowledgement or response on the client.
+
+Example test message:
+
+```text
+Hello, Server!
+```
+
+The corresponding ROS 2 topics include:
+
+| Topic | Function |
+|-------|----------|
+| /robot_01/text/send | Client text transmission |
+| /robot_01/text/received | Server text reception |
+| /robot_01/text/response | Communication response |
+
+Expected result:
+
+- The server successfully receives the text message.
+- The client receives the corresponding acknowledgement
+  or response.
+- The communication status and latency are updated.
+
+#### 6.8.3. Image Transmission
+
+Perform the following steps:
+
+1. Open the client GUI.
+2. Select an image from the configured image directory.
+3. Send the image to the server.
+4. Verify that the image is received successfully.
+5. Check the received-image directory on the server.
+
+The image communication topic is:
+
+```text
+/robot_01/camera/image/compressed
+```
+
+Check the received images:
+
+```bash
+ls -lh ~/ros2-zenoh-client-server/server/received_images/
+```
+
+Expected result:
+
+- The selected image is successfully transmitted.
+- The server receives and processes the image.
+- The received image is displayed or saved according
+  to the configured receiver settings.
+
+#### 6.8.4. Video Streaming
+
+Perform the following steps:
+
+1. Connect an available camera to the client machine.
+2. Open the client GUI.
+3. Enable video streaming.
+4. Observe the video stream on the server GUI.
+5. Disable video streaming after completing the test.
+
+The video communication topic is:
+
+```text
+/robot_01/camera/video/compressed
+```
+
+The video topic frequency can be monitored on the
+corresponding ROS 2 workspace where the topic is published:
+
+```bash
+ros2 topic hz /robot_01/camera/video/compressed
+```
+
+The reference video configuration is:
+
+| Parameter | Value |
+|-----------|-------|
+| Resolution | 640 × 480 pixels |
+| Frame rate | Approximately 30 FPS |
+| Compression | JPEG |
+| Communication middleware | Zenoh |
+
+Expected result:
+
+- The client captures and transmits video frames.
+- The server displays the incoming video stream.
+- Video transmission operates continuously under
+  suitable network conditions.
+
+#### 6.8.5. Speech Recognition
+
+Ensure that a microphone is available on the client
+machine and that Internet access is available for
+the online speech recognition service.
+
+Perform the following steps:
+
+1. Open the client GUI.
+2. Select the available speech recognition language.
+3. Enable voice interaction.
+4. Speak a short sentence into the microphone.
+5. Verify the recognized text.
+6. Verify that the recognized text can be transmitted
+   to the server.
+
+The supported recognition languages include:
+
+| Language | Language Code |
+|----------|---------------|
+| Vietnamese | vi-VN |
+| English | en-US |
+| Traditional Chinese (Taiwan) | zh-TW |
+
+The default language configured in the client launch
+file is Vietnamese.
+
+Expected result:
+
+- The microphone captures the user's voice.
+- Speech is converted into text.
+- The recognized text is processed and transmitted
+  through the communication system.
+
+Speech recognition performance depends on microphone
+quality, environmental noise, and network conditions.
+
+#### 6.8.6. AI Agent Interaction
+
+Ensure that Ollama and the OpenClaw Gateway are running
+on the server machine.
+
+Verify the AI services:
+
+```bash
+systemctl is-active ollama
+openclaw gateway status
+openclaw models status
+```
+
+Perform the following steps:
+
+1. Enter an AI request through the client GUI.
+2. Send the request to the server.
+3. Verify that the AI request node forwards the request
+   to OpenClaw.
+4. Observe the AI agent processing the request.
+5. Verify that the AI-generated response is received
+   by the client.
+
+Example AI request:
+
+```text
+Introduce yourself and explain your role in this system.
+```
+
+The corresponding ROS 2 topics include:
+
+| Topic | Function |
+|-------|----------|
+| /robot_01/text/received | Incoming request on the server |
+| /robot_01/ai/text | AI response on the server |
+| /robot_01/ai/text/received | AI response on the client |
+
+Monitor the AI response on the server:
+
+```bash
+ros2 topic echo /robot_01/ai/text
+```
+
+Monitor the AI response on the client:
+
+```bash
+ros2 topic echo /robot_01/ai/text/received
+```
+
+To verify basic ROS 2 interaction, submit the following
+request to the AI agent:
+
+```text
+List the available ROS 2 topics on the server.
+```
+
+This test requires the ROS 2 environment and appropriate
+OpenClaw command execution permissions.
+
+Expected result:
+
+- The AI request is successfully forwarded to OpenClaw.
+- Ollama processes the request using the selected model.
+- The AI-generated response is published to ROS 2.
+- The response is transmitted to the client through Zenoh.
+- The client GUI displays the received response.
+
+#### 6.8.7. Communication Performance
+
+Communication performance can be evaluated using
+the graphical user interfaces and ROS 2 monitoring tools.
+
+The following parameters can be monitored:
+
+| Parameter | Description |
+|-----------|-------------|
+| Connection Status | Availability of the communication connection |
+| Text RTT | Text communication round-trip time |
+| Image RTT | Image communication round-trip time |
+| Video Frame Rate | Number of video frames received per second |
+| AI Response Time | Time required to process and return an AI response |
+
+The reference experimental results obtained during
+project development include:
+
+| Test | Reference Result |
+|------|------------------|
+| Text communication RTT | Approximately 2–3 ms under LAN conditions |
+| Video resolution | 640 × 480 pixels |
+| Video frame rate | Approximately 30 FPS |
+
+These results represent measurements obtained under
+the tested hardware and network conditions.
+
+Actual performance may vary depending on:
+
+- Network bandwidth and latency.
+- Client and server hardware resources.
+- Image resolution and video compression.
+- AI model size and computational requirements.
+- Concurrent system workloads.
+
+#### 6.8.8. Troubleshooting
+
+If a function does not operate as expected,
+check the corresponding configuration and terminal logs.
+
+| Problem | Possible Solution |
+|---------|-------------------|
+| Client cannot connect to server | Verify the server IP address, network connection, and TCP port 7447. |
+| Zenoh Router fails to start | Check whether port 7447 is already in use. |
+| ROS 2 package not found | Build the workspace and source install/setup.bash. |
+| ROS 2 topics are unavailable | Verify ROS_DOMAIN_ID and ROS_LOCALHOST_ONLY. |
+| GUI fails to start | Verify Python dependencies and the graphical desktop environment. |
+| Image transmission fails | Check image paths, directory permissions, and receiver logs. |
+| Video streaming fails | Check camera availability and network connectivity. |
+| Speech recognition fails | Check the microphone, language configuration, and Internet connection. |
+| AI agent does not respond | Verify Ollama, OpenClaw Gateway, and model configuration. |
+| AI response is not received | Check Gateway authentication, session key, ROS 2 topics, and Zenoh connection. |
+
+Useful diagnostic commands:
+
+```bash
+ros2 node list
+ros2 topic list
+ros2 doctor --report
+```
+
+Check the Zenoh Router:
+
+```bash
+ss -ltnp | grep ':7447'
+```
+
+Check the Ollama service:
+
+```bash
+systemctl status ollama
+```
+
+Check the OpenClaw Gateway:
+
+```bash
+openclaw gateway status
+```
+
+Inspect Gateway service logs:
+
+```bash
+journalctl --user -u openclaw-gateway.service -n 50
+```
+
+Successful completion of the verification tests confirms
+the functionality of the tested client–server communication
+and AI agent integration features.

@@ -145,8 +145,6 @@ python3 UI/main.py
 
 Use the GUI to send text/images, control video and voice, and read AI responses. Keep both terminals open on each machine. The GUI does not start the backend.
 
-> Start each backend only once. To stop the system, close the client GUI and press `Ctrl+C` in its backend terminal, then do the same on the server. Close any remaining OpenClaw TUI window. AI services may remain running.
-
 ## 7. Network Configuration (Tailscale / LAN)
 
 ROS 2 handles communication within each machine. Zenoh transfers data between machines over TCP. Only the client needs the server's reachable network IP; server-side nodes can use the local router at `127.0.0.1`.

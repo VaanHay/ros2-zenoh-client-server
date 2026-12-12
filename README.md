@@ -71,7 +71,7 @@ ros2-zenoh-client-server/
 
 Use this section if both machines are already installed and configured. For a new machine, complete Sections 7–9 before running these commands.
 
-### Handover configuration (2026-12-12)
+### Configuration
 
 | Setting | Server (PC) | Client (Jetson) |
 |---|---|---|

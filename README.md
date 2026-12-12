@@ -79,7 +79,7 @@ Use this section if both machines are already installed and configured. For a ne
 | Tailscale IPv4 | `100.70.7.100` | `100.93.59.82` |
 | Workspace | `~/nvidia_communication_ros2_server` | `~/ros2-zenoh-client-server/client` |
 | `ROS_DOMAIN_ID` | `73` | `99` |
-| `ROS_LOCALHOST_ONLY` | `1` | `0` |
+| `ROS_LOCALHOST_ONLY` | `1` | `1` |
 | Zenoh connection endpoint | `tcp/127.0.0.1:7447` | `tcp/100.70.7.100:7447` |
 
 The server endpoint above is the intended local-router configuration; verify the installed source as described in Section 7.3. The IP addresses are the handover reference, not permanent defaults for every installation. Both devices use the new authorized lab tailnet. The commands in Section 6 use the existing handover workspace paths. For a fresh repository installation (Section 8), use `~/ros2-zenoh-client-server/server` instead of `~/nvidia_communication_ros2_server` on the server.

@@ -219,14 +219,12 @@ grep -rnI --include='*.py' '7447' src/ UI/ launch/
 
 Set `endpoint` (or `DEFAULT_ENDPOINT`) in `text_receiver_node.py`, `image_receiver_node.py`, `video_receiver_node.py`, and `server_send_text.py` to `tcp/127.0.0.1:7447`. Set `ROUTER_HOST = "127.0.0.1"` in `server/UI/main.py` (relative to the repository root). Keep `ROUTER_PORT = 7447` and the router's listen address unchanged.
 
-> Check for stale network IP defaults, including the previous server address `100.102.129.71`. Editing only the IP displayed in the client GUI does not reconfigure the running sender/receiver nodes. Update the actual node configuration, rebuild and restart. Restrict TCP 7447 to trusted LAN or authorized Tailscale devices; do not expose it to the public Internet.
-
 ### 7.4. ROS 2 domain configuration
 
 | Variable | Client | Server |
 |---|---|---|
 | `ROS_DOMAIN_ID` | `99` | `73` |
-| `ROS_LOCALHOST_ONLY` | `0` | `1` |
+| `ROS_LOCALHOST_ONLY` | `1` | `1` |
 
 The GUI, backend and diagnostic terminals on the same machine must use matching values. The server's AI Gateway must also use the server values if it executes ROS 2 commands. Client and server do not need the same domain ID because Zenoh provides the remote connection.
 

@@ -67,818 +67,376 @@ ros2-zenoh-client-server/
 - `.gitignore`: Shared Git exclusion rules for both workspaces.
 - `README.md`: General project documentation.
 
-## 6. Getting Started
+## 6. Quick Start — Run the System
 
-This section provides instructions for installing, configuring, and running
-the client–server communication system.
+Use this section if both machines are already installed and configured. For a new machine, complete Sections 7–9 before running these commands.
 
-Both client and server workspaces are included in this repository and can
-be deployed separately on different machines.
+### Handover configuration (2026-12-12)
 
-### 6.1. System Requirements
+| Setting | Server (PC) | Client (Jetson) |
+|---|---|---|
+| Hostname | `being2` | `being2jetson` |
+| Tailscale IPv4 | `100.70.7.100` | `100.93.59.82` |
+| Workspace | `~/nvidia_communication_ros2_server` | `~/ros2-zenoh-client-server/client` |
+| `ROS_DOMAIN_ID` | `73` | `99` |
+| `ROS_LOCALHOST_ONLY` | `1` | `0` |
+| Zenoh connection endpoint | `tcp/127.0.0.1:7447` | `tcp/100.70.7.100:7447` |
 
-| Component | Requirement |
-|-----------|-------------|
-| Operating System | Ubuntu 22.04 |
-| ROS Version | ROS 2 Humble |
-| Programming Language | Python 3.10 |
-| Communication Middleware | Zenoh |
-| Network | Network connectivity between client and server |
-| AI Agent Framework | OpenClaw |
-| AI Model Runtime | Ollama |
+The server endpoint above is the intended local-router configuration; verify the installed source as described in Section 7.3. The IP addresses are the handover reference, not permanent defaults for every installation. Both devices use the new authorized lab tailnet. The commands in Section 6 use the existing handover workspace paths. For a fresh repository installation (Section 8), use `~/ros2-zenoh-client-server/server` instead of `~/nvidia_communication_ros2_server` on the server.
 
-OpenClaw and Ollama are required for AI agent functionality on the server side.
+**Startup order:** Server AI services → Server backend → Server GUI → Client backend → Client GUI.
 
-### 6.2. Clone the Repository
+### 6.1. Run the Server
 
-Clone the complete repository:
+**Server — Terminal 1 (backend)**
 
 ```bash
-git clone https://github.com/VaanHay/ros2-zenoh-client-server.git
-cd ros2-zenoh-client-server
+cd ~/nvidia_communication_ros2_server
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+export ROS_DOMAIN_ID=73
+export ROS_LOCALHOST_ONLY=1
+
+sudo systemctl start ollama
+systemctl --user start openclaw-gateway.service
+ros2 launch launch/server.launch.py
 ```
 
-The repository contains two independent ROS 2 workspaces:
+The launch file starts the Zenoh Router (TCP port 7447), text/image/video receivers, OpenClaw TUI, AI request/response nodes and the AI text sender. Do not run `start_router.sh` or launch the same backend again.
 
-- `client/`: Client-side workspace.
-- `server/`: Server-side workspace.
-
-Follow the installation and configuration instructions below
-for each workspace.
-
-### 6.3. Client Setup
-
-The client workspace handles text, image, and video transmission,
-speech recognition, graphical user interaction, and responses
-from the server.
-
-The following instructions assume that Ubuntu 22.04 and
-ROS 2 Humble are already installed.
-
-#### 6.3.1. Install System Dependencies
-
-Install the required system packages:
+**Server — Terminal 2 (GUI)**
 
 ```bash
-sudo apt update
-
-sudo apt install -y \
-    python3-pip \
-    python3-colcon-common-extensions \
-    python3-rosdep \
-    python3-pyqt5 \
-    python3-pyqt5.qtsvg \
-    python3-opencv \
-    python3-numpy \
-    python3-pyaudio \
-    libportaudio2
+cd ~/nvidia_communication_ros2_server
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+export ROS_DOMAIN_ID=73
+export ROS_LOCALHOST_ONLY=1
+python3 UI/main.py
 ```
 
-#### 6.3.2. Install Python Dependencies
+The GUI displays incoming text, images, video and receiver status.
 
-Install the Python libraries required for communication,
-speech recognition, and audio processing:
+### 6.2. Run the Client
 
-```bash
-python3 -m pip install --user \
-    "numpy<2" \
-    eclipse-zenoh==1.10.1 \
-    SpeechRecognition==3.17.0 \
-    onnxruntime==1.23.2 \
-    huggingface_hub==2.4.0 \
-    transformers==5.20.2
-```
-
-The client uses the system Python environment.
-A separate Python virtual environment is not required.
-
-#### 6.3.3. Build the Client Workspace
-
-Navigate to the client workspace:
+**Client — Terminal 1 (backend)**
 
 ```bash
 cd ~/ros2-zenoh-client-server/client
-```
-
-Source the ROS 2 environment:
-
-```bash
 source /opt/ros/humble/setup.bash
-```
-
-Initialize rosdep if it has not been initialized:
-
-```bash
-sudo rosdep init
-```
-
-Install ROS 2 package dependencies:
-
-```bash
-rosdep update
-rosdep install --from-paths src --ignore-src -r -y
-```
-
-Build the workspace:
-
-```bash
-colcon build --symlink-install
-```
-
-Source the workspace:
-
-```bash
 source install/setup.bash
+export ROS_DOMAIN_ID=99
+export ROS_LOCALHOST_ONLY=0
+ros2 launch launch/client.launch.py
 ```
 
-#### 6.3.4. Verify the Installation
+The launch file starts the text, image, video and speech recognition nodes, plus the AI response receiver.
 
-Verify the required Python libraries:
-
-```bash
-python3 -c "import zenoh, cv2, numpy, PyQt5, pyaudio, speech_recognition, onnxruntime, huggingface_hub, transformers; print('Dependencies OK')"
-```
-
-Verify the installed ROS 2 packages:
+**Client — Terminal 2 (GUI)**
 
 ```bash
-ros2 pkg list | grep -E 'ros2_zenoh_.*_client|client_receive_server'
-```
-
-The following packages should be available:
-
-- `ros2_zenoh_text_client`
-- `ros2_zenoh_image_client`
-- `ros2_zenoh_video_client`
-- `ros2_zenoh_voice_client`
-- `ros2_zenoh_command_client`
-- `client_receive_server`
-
-Before running the client, complete the network configuration
-described in Section 6.5.
-
-### 6.4. Server Setup
-
-The server workspace handles text, image, and video reception,
-data processing, graphical user interaction, and AI agent integration.
-
-The following instructions assume that Ubuntu 22.04 and
-ROS 2 Humble are already installed.
-
-#### 6.4.1. Install System Dependencies
-
-Install the required system packages:
-
-```bash
-sudo apt update
-
-sudo apt install -y \
-    python3-pip \
-    python3-colcon-common-extensions \
-    python3-rosdep \
-    python3-pyqt5 \
-    python3-pyqt5.qtsvg \
-    python3-pyqt5.qtwebchannel \
-    python3-pyqt5.qtwebengine \
-    python3-opencv \
-    python3-numpy \
-    gnome-terminal \
-    curl \
-    gnupg
-```
-
-#### 6.4.2. Install Python Dependencies
-
-Install the Python library required for Zenoh communication:
-
-```bash
-python3 -m pip install --user eclipse-zenoh==1.10.1
-```
-
-The server uses the system Python environment.
-A separate Python virtual environment is not required.
-
-#### 6.4.3. Install Zenoh Router
-
-Add the official Eclipse Zenoh repository:
-
-```bash
-sudo mkdir -p /etc/apt/keyrings
-
-curl -fsSL https://download.eclipse.org/zenoh/debian-repo/zenoh-public-key \
-    | sudo gpg --dearmor --yes \
-    -o /etc/apt/keyrings/zenoh-public-key.gpg
-```
-
-```bash
-echo "deb [signed-by=/etc/apt/keyrings/zenoh-public-key.gpg] https://download.eclipse.org/zenoh/debian-repo/ /" \
-    | sudo tee /etc/apt/sources.list.d/zenoh.list
-```
-
-Update the package list and install the Zenoh Router:
-
-```bash
-sudo apt update
-sudo apt install -y zenohd=1.10.1
-```
-
-Verify the installed version:
-
-```bash
-zenohd --version
-```
-
-The reference implementation uses Zenoh Router version 1.10.1.
-
-The router is configured to use TCP port 7447 and is
-automatically started by the server launch file.
-
-#### 6.4.4. Build the Server Workspace
-
-Navigate to the server workspace:
-
-```bash
-cd ~/ros2-zenoh-client-server/server
-```
-
-Source the ROS 2 environment:
-
-```bash
+cd ~/ros2-zenoh-client-server/client
 source /opt/ros/humble/setup.bash
-```
-
-Initialize rosdep if it has not been initialized:
-
-```bash
-sudo rosdep init
-```
-
-Install ROS 2 package dependencies:
-
-```bash
-rosdep update
-rosdep install --from-paths src --ignore-src -r -y
-```
-
-Build the workspace:
-
-```bash
-colcon build --symlink-install
-```
-
-Source the workspace:
-
-```bash
 source install/setup.bash
+export ROS_DOMAIN_ID=99
+export ROS_LOCALHOST_ONLY=0
+python3 UI/main.py
 ```
 
-#### 6.4.5. Verify the Installation
+Use the GUI to send text/images, control video and voice, and read AI responses. Keep both terminals open on each machine. The GUI does not start the backend.
 
-Verify the required Python libraries:
+> Start each backend only once. To stop the system, close the client GUI and press `Ctrl+C` in its backend terminal, then do the same on the server. Close any remaining OpenClaw TUI window. AI services may remain running.
 
-```bash
-python3 -c "import zenoh, cv2, numpy, PyQt5; from PyQt5 import QtWebEngineWidgets; print('Dependencies OK')"
-```
+## 7. Network Configuration (Tailscale / LAN)
 
-Verify the Zenoh Router:
+ROS 2 handles communication within each machine. Zenoh transfers data between machines over TCP. Only the client needs the server's reachable network IP; server-side nodes can use the local router at `127.0.0.1`.
 
-```bash
-zenohd --version
-```
+### 7.1. Connect the machines using Tailscale (recommended for remote access)
 
-Verify the installed ROS 2 packages:
-
-```bash
-ros2 pkg list | grep -E 'ros2_zenoh_.*_server|ai_request_node|ai_response|server_send_client'
-```
-
-The following packages should be available:
-
-- `ros2_zenoh_text_server`
-- `ros2_zenoh_image_server`
-- `ros2_zenoh_video_server`
-- `ai_request_node`
-- `ai_response`
-- `server_send_client`
-
-Before running the server, complete the network configuration
-described in Section 6.5 and the AI agent configuration
-described in Section 6.6.
-
-### 6.5. Network Configuration
-
-The system uses Zenoh for communication between the client
-and server, while ROS 2 manages local communication on each
-machine.
-
-The client and server can communicate through a local area
-network (LAN) or a Tailscale network.
-
-#### 6.5.1. Network Setup
-
-**Option A: Local Area Network (LAN)**
-
-Connect both machines to the same local network.
-
-On the server machine, determine its IP address:
-
-```bash
-hostname -I
-```
-
-Identify the server's LAN IP address and use it for the
-Zenoh endpoint configuration.
-
-**Option B: Tailscale Network**
-
-Tailscale enables communication between machines connected
-to different networks.
-
-Install Tailscale on both the client and server:
+On **both** machines:
 
 ```bash
 curl -fsSL https://tailscale.com/install.sh | sh
-```
-
-Connect both machines to an authorized Tailscale network:
-
-```bash
 sudo tailscale up
-```
-
-Check the connection status:
-
-```bash
 tailscale status
 ```
 
-On the server machine, obtain its Tailscale IPv4 address:
+Open the authentication URL shown in the terminal and sign in. Both devices must be in the same authorized tailnet or explicitly shared with the appropriate access permissions. If moving to a different account, sign out with `sudo tailscale logout` (only if authorized to change that machine and not relying on its Tailscale connection for remote access), then run `sudo tailscale up` again and authenticate with the new authorized lab account. No account credentials are required in this README.
+
+On the **server**, get its Tailscale IPv4 address:
 
 ```bash
 tailscale ip -4
 ```
 
-Use this IP address for the client-side Zenoh endpoint.
+Handover server IP: `100.70.7.100`. The client endpoint is `tcp/100.70.7.100:7447`. The Jetson client IP is `100.93.59.82`; do not use the Jetson IP as the router endpoint. If the account, tailnet or server changes again, obtain the current server IP before editing the client.
 
-#### 6.5.2. Zenoh Endpoint Configuration
+On the **client**, test the connection (replace the handover IP if it changes):
 
-The default communication configuration is:
+```bash
+SERVER_IP=100.70.7.100
+tailscale ping "$SERVER_IP"
+```
 
-| Parameter | Value |
-|-----------|-------|
-| Transport protocol | TCP |
-| Router port | 7447 |
-| Router listen address | 0.0.0.0 |
-| Client endpoint | tcp/SERVER_IP:7447 |
-| Local server endpoint | tcp/127.0.0.1:7447 |
+Use the actual server IP, not the client's IP. When using a different server or tailnet, obtain the address again.
 
-Replace `SERVER_IP` with the actual LAN or Tailscale
-IP address of the server.
+### 7.2. Alternative: Local Area Network (LAN)
 
-**Client Configuration**
+Connect both machines to the same LAN. On the server, run `hostname -I` and identify its LAN IPv4 address (not a Docker or Tailscale address). On the client, use that address in `tcp/SERVER_IP:7447`. Tailscale is not required for LAN operation.
 
-Navigate to the client workspace:
+### 7.3. Configure Zenoh endpoints
+
+| Component | Required value |
+|---|---|
+| Client sender/receiver nodes and GUI | `tcp/100.70.7.100:7447` (replace with current server IP if changed) |
+| Server text/image/video receivers and AI text sender | `tcp/127.0.0.1:7447` |
+| Server GUI (`ROUTER_HOST`) | `127.0.0.1` |
+| Server router listen address | `tcp/0.0.0.0:7447` |
+
+**Client:** Find all existing endpoints before editing:
 
 ```bash
 cd ~/ros2-zenoh-client-server/client
+grep -rnI --include='*.py' '7447' src/ UI/ launch/
 ```
 
-Locate the existing Zenoh endpoint configurations:
+For the handover deployment, set all active client connection endpoints to `tcp/100.70.7.100:7447`. Update the endpoint defaults in the following files under `src/` (use the search results for their full paths):
+
+| File | Setting / purpose |
+|---|---|
+| `text_sender_node.py` | `DEFAULT_ENDPOINT` — text and speech transcript |
+| `image_sender_node.py` | `endpoint` — image transmission |
+| `video_sender_node.py` | `endpoint` — video streaming |
+| `client_receive_text.py` | `endpoint` — AI response reception |
+| `UI/main.py` | `DEFAULT_ENDPOINT` — GUI connection test |
+
+If present and used, also update the endpoints in `voice_image_sender_node.py`, `voice_text_sender_node.py`, `voice_video_sender_node.py`, and any launch overrides found by `grep`. The standard client launch does not start these optional voice sender nodes.
+
+**Server (existing Being2 workspace; use the new clone path if applicable):**
 
 ```bash
-grep -rnI '7447' src/ UI/ launch/ --include="*.py"
+cd ~/nvidia_communication_ros2_server
+grep -rnI --include='*.py' '7447' src/ UI/ launch/
 ```
 
-Update the Zenoh endpoint in the following files:
+Set `endpoint` (or `DEFAULT_ENDPOINT`) in `text_receiver_node.py`, `image_receiver_node.py`, `video_receiver_node.py`, and `server_send_text.py` to `tcp/127.0.0.1:7447`. Set `ROUTER_HOST = "127.0.0.1"` in `server/UI/main.py` (relative to the repository root). Keep `ROUTER_PORT = 7447` and the router's listen address unchanged.
 
-| File | Function |
-|------|----------|
-| image_sender_node.py | Image transmission |
-| video_sender_node.py | Video transmission |
-| text_sender_node.py | Text transmission |
-| client_receive_text.py | Server response reception |
-| voice_image_sender_node.py | Voice-based image transmission |
-| voice_text_sender_node.py | Voice-based text transmission |
-| voice_video_sender_node.py | Voice-based video transmission |
-| UI/main.py | Client connection configuration |
+> Check for stale network IP defaults, including the previous server address `100.102.129.71`. Editing only the IP displayed in the client GUI does not reconfigure the running sender/receiver nodes. Update the actual node configuration, rebuild and restart. Restrict TCP 7447 to trusted LAN or authorized Tailscale devices; do not expose it to the public Internet.
 
-Replace the existing server IP address with the new
-server IP address while retaining TCP port 7447.
+### 7.4. ROS 2 domain configuration
 
-**Server Configuration**
+| Variable | Client | Server |
+|---|---|---|
+| `ROS_DOMAIN_ID` | `99` | `73` |
+| `ROS_LOCALHOST_ONLY` | `0` | `1` |
 
-Navigate to the server workspace:
+The GUI, backend and diagnostic terminals on the same machine must use matching values. The server's AI Gateway must also use the server values if it executes ROS 2 commands. Client and server do not need the same domain ID because Zenoh provides the remote connection.
+
+Jetson keeps domain `99` and `ROS_LOCALHOST_ONLY=0` to match its existing robot ROS graph and allow DDS discovery on its network. Being2 keeps domain `73` and `ROS_LOCALHOST_ONLY=1`. Do not change unrelated robot nodes just to match the communication system. Confirm the environment on each machine with `printenv ROS_DOMAIN_ID ROS_LOCALHOST_ONLY`. Changing the Tailscale account does not require changing either ROS domain.
+
+### 7.5. Test network access
+
+After starting the server backend (Section 6.1), run:
 
 ```bash
-cd ~/ros2-zenoh-client-server/server
-```
-
-Locate the existing Zenoh endpoint configurations:
-
-```bash
-grep -rnI '7447' src/ UI/ launch/ --include="*.py"
-```
-
-Configure the following receiver nodes to connect to
-the local Zenoh Router:
-
-| File | Endpoint |
-|------|----------|
-| text_receiver_node.py | tcp/127.0.0.1:7447 |
-| image_receiver_node.py | tcp/127.0.0.1:7447 |
-| video_receiver_node.py | tcp/127.0.0.1:7447 |
-| server_send_text.py | tcp/127.0.0.1:7447 |
-
-The server launch file starts the Zenoh Router with
-the following listen address:
-
-```text
-tcp/0.0.0.0:7447
-```
-
-Ensure that TCP port 7447 is accessible from the client
-through the selected network. Restrict access to trusted
-devices or networks.
-
-#### 6.5.3. ROS 2 Domain Configuration
-
-The client and server use separate ROS 2 domains to
-isolate their local ROS 2 communication.
-
-| Environment Variable | Client | Server |
-|----------------------|--------|--------|
-| ROS_DOMAIN_ID | 42 | 73 |
-| ROS_LOCALHOST_ONLY | 1 | 1 |
-
-On the client machine:
-
-```bash
-export ROS_DOMAIN_ID=42
-export ROS_LOCALHOST_ONLY=1
-```
-
-On the server machine:
-
-```bash
-export ROS_DOMAIN_ID=73
-export ROS_LOCALHOST_ONLY=1
-```
-
-Apply the corresponding environment variables in each
-terminal used to run the ROS 2 nodes and graphical interface.
-
-Communication between the two machines is handled by Zenoh
-rather than direct ROS 2 DDS communication.
-
-#### 6.5.4. Data Directory Configuration
-
-Update the image directory paths according to the
-location of the cloned repository.
-
-**Client Image Directory**
-
-```text
-~/ros2-zenoh-client-server/client/images/
-```
-
-Update the `image_dir` parameter in:
-
-```text
-client/src/ros2_zenoh_image_client/
-ros2_zenoh_image_client/image_sender_node.py
-```
-
-Replace the original workspace directory name with:
-
-```python
-Path.home() / 'ros2-zenoh-client-server' / 'client' / 'images'
-```
-
-**Server Image Directory**
-
-Create the directory for received images:
-
-```bash
-mkdir -p ~/ros2-zenoh-client-server/server/received_images
-```
-
-Update the default received-image directory in:
-
-```text
-server/src/ros2_zenoh_image_server/
-ros2_zenoh_image_server/image_receiver_node.py
-```
-
-Use the following directory path:
-
-```python
-Path.home() / 'ros2-zenoh-client-server' / 'server' / 'received_images'
-```
-
-If the repository is cloned into a different location,
-adjust these paths accordingly.
-
-#### 6.5.5. Verify Network Connectivity
-
-From the client machine, check connectivity to the server:
-
-```bash
-ping -c 4 SERVER_IP
-```
-
-For Tailscale connections, connectivity can also be
-verified using:
-
-```bash
-tailscale ping SERVER_IP
-```
-
-Replace `SERVER_IP` with the actual IP address.
-
-After starting the server as described in Section 6.7,
-verify that the Zenoh Router is listening on TCP port 7447:
-
-```bash
+# Server: check that the router is listening
 ss -ltnp | grep ':7447'
 ```
 
-From the client machine, verify access to the router:
-
 ```bash
-nc -vz SERVER_IP 7447
+# Client: use the current server IP (handover value below)
+SERVER_IP=100.70.7.100
+nc -vz -w 3 "$SERVER_IP" 7447
 ```
 
-If netcat is not installed:
+Install `netcat-openbsd` if `nc` is missing. TCP success confirms that the port is reachable, not that data is being exchanged. Verify actual ROS 2 messages and ACKs in Section 11.
+
+## 8. Installation on New Machines
+
+### 8.1. Requirements and common setup (both machines)
+
+Reference environment: Ubuntu 22.04, ROS 2 Humble, system Python 3.10, Zenoh 1.10.1 and a graphical desktop. A camera and microphone are required for the corresponding client features. AI services are installed on the server only.
+
+Install [ROS 2 Humble](https://docs.ros.org/en/humble/Installation/Ubuntu-Install-Debs.html) first if it is not already available. Other OS, Python and hardware architectures may need dependency adjustments.
+
+Run on each new machine:
 
 ```bash
-sudo apt install -y netcat-openbsd
+sudo apt update
+sudo apt install -y git curl gnupg netcat-openbsd \
+    python3-pip python3-colcon-common-extensions python3-rosdep \
+    python3-pyqt5 python3-pyqt5.qtsvg python3-opencv python3-numpy
+python3 -m pip install --user "numpy<2" eclipse-zenoh==1.10.1
+
+cd ~
+git clone https://github.com/VaanHay/ros2-zenoh-client-server.git
+source /opt/ros/humble/setup.bash
 ```
 
-Rebuild the corresponding ROS 2 workspace if necessary
-after modifying its source code.
+Run `sudo rosdep init` once if rosdep has not been initialized, then run `rosdep update`. Use the system Python environment rather than an unrelated virtual environment.
 
-Complete the AI agent configuration described in
-Section 6.6 before running the complete system.
+### 8.2. Install the Server
 
-### 6.6. AI Agent Configuration
+Install server-specific dependencies:
 
-The AI agent framework integrates OpenClaw and Ollama
-with the ROS 2 server workspace.
+```bash
+sudo apt install -y python3-pyqt5.qtwebchannel \
+    python3-pyqt5.qtwebengine gnome-terminal x11-utils
+```
 
-OpenClaw manages AI agent interactions and request processing,
-while Ollama provides local AI model execution.
+Install the Zenoh Router:
 
-All configuration steps in this section are performed
-on the server machine.
+```bash
+sudo mkdir -p /etc/apt/keyrings
+curl -fsSL https://download.eclipse.org/zenoh/debian-repo/zenoh-public-key \
+    | sudo gpg --dearmor --yes -o /etc/apt/keyrings/zenoh-public-key.gpg
+echo 'deb [signed-by=/etc/apt/keyrings/zenoh-public-key.gpg] https://download.eclipse.org/zenoh/debian-repo/ /' \
+    | sudo tee /etc/apt/sources.list.d/zenoh.list
+sudo apt update
+sudo apt install -y zenohd=1.10.1
+zenohd --version
+```
 
-#### 6.6.1. Install Node.js
+Configure server endpoints (Section 7.3). In `image_receiver_node.py`, set the default `save_dir` to:
 
-Install Node.js 24 LTS and npm by following the official
-installation instructions:
+```python
+str(Path.home() / 'ros2-zenoh-client-server' / 'server' / 'received_images')
+```
 
-https://nodejs.org/
+Build and verify:
 
-Verify the installation:
+```bash
+cd ~/ros2-zenoh-client-server/server
+mkdir -p received_images
+source /opt/ros/humble/setup.bash
+rosdep install --from-paths src --ignore-src -r -y
+colcon build --symlink-install
+source install/setup.bash
+python3 -c "import zenoh, cv2, numpy, PyQt5; print('Dependencies OK')"
+```
+
+Complete the AI setup in Section 9 for the full server launch. The server GUI's embedded browser feature may additionally require a compatible browser and X11 session.
+
+### 8.3. Install the Client
+
+```bash
+sudo apt install -y python3-pyaudio libportaudio2 v4l-utils
+python3 -m pip install --user \
+    SpeechRecognition==3.17.0 onnxruntime==1.23.2 \
+    huggingface_hub==2.4.0 transformers==5.20.2
+```
+
+Configure client endpoints (Section 7.3). In `image_sender_node.py`, set the default `image_dir` to:
+
+```python
+str(Path.home() / 'ros2-zenoh-client-server' / 'client' / 'images')
+```
+
+Check available camera devices:
+
+```bash
+v4l2-ctl --list-devices
+```
+
+In `video_sender_node.py`, update the `camera` parameter to the correct OpenCV camera index (the reference code uses `4`; other machines may use `0` or another index). Verify the microphone in the system audio settings. Voice recognition needs Internet access for Google speech recognition and may download a Smart Turn model on first use.
+
+Build and verify:
+
+```bash
+cd ~/ros2-zenoh-client-server/client
+mkdir -p images
+source /opt/ros/humble/setup.bash
+rosdep install --from-paths src --ignore-src -r -y
+colcon build --symlink-install
+source install/setup.bash
+python3 -c "import zenoh, cv2, numpy, PyQt5, pyaudio, speech_recognition, onnxruntime, huggingface_hub, transformers; print('Dependencies OK')"
+```
+
+### 8.4. Checklist when moving to another machine
+
+| Check | Client | Server |
+|---|---|---|
+| Install dependencies and build workspace | Yes | Yes |
+| Tailscale account / network access | Yes | Yes |
+| Zenoh IP | New server IP | Local loopback |
+| GUI connection IP | New server IP | Local loopback |
+| ROS 2 environment | Domain `99`, localhost-only `0` | Domain `73`, localhost-only `1` |
+| Image directory | `images/` | `received_images/` |
+| Camera and microphone | Verify | Not required for receiving |
+| AI model, Gateway and authentication | Not required | Verify |
+
+Search for old workspace paths and endpoints (`grep -rnI` in `src/`, `UI/`, `launch/`); adjust them if needed. Do not change topic names or Zenoh keys unless the matching publishers and subscribers are also updated. After changing source or launch configuration, stop the old processes, rebuild the affected workspace and restart the backend and GUI.
+
+The dependency versions above are from the reference environment. If a pinned version cannot be installed on a new architecture, resolve compatibility before starting the system; do not assume an arbitrary replacement is equivalent.
+
+## 9. AI Agent Setup (Server Only)
+
+The standard server launch starts the AI integration nodes. Complete this section for the full system. Running without AI requires adapting the server launch; the current launch file does not provide a disable-AI argument.
+
+### 9.1. Install Ollama and OpenClaw
+
+Install Node.js 24 and npm using [the official instructions](https://nodejs.org/). Reference OpenClaw version: `2026.11.7`.
 
 ```bash
 node --version
 npm --version
-```
-
-The reference implementation uses the following versions:
-
-| Component | Version |
-|-----------|---------|
-| Node.js | 24.22.3 |
-| npm | 11.19.1 |
-
-#### 6.6.2. Install Ollama
-
-Install Ollama:
-
-```bash
 curl -fsSL https://ollama.com/install.sh | sh
-```
-
-Verify the installation:
-
-```bash
-ollama --version
-```
-
-Enable and start the Ollama service:
-
-```bash
 sudo systemctl enable --now ollama
-```
-
-Check the service status:
-
-```bash
-systemctl status ollama
-```
-
-Verify that the local Ollama API is available:
-
-```bash
-curl http://127.0.0.1:11434/api/tags
-```
-
-The reference implementation uses Ollama version 0.33.1.
-
-#### 6.6.3. Download AI Models
-
-Download an AI model according to the available hardware
-resources and application requirements.
-
-The default model used in the reference implementation is:
-
-```bash
 ollama pull gemma4:12b-it-q4_K_M
-```
-
-List the available local models:
-
-```bash
 ollama list
-```
-
-Test the selected model:
-
-```bash
-ollama run gemma4:12b-it-q4_K_M
-```
-
-The following models are available in the reference
-server environment:
-
-| Model | Storage Size |
-|-------|--------------|
-| qwen3.5:0.8b | 1.3 GB |
-| qwen3.5:2b | 2.7 GB |
-| gemma4:e2b | 7.2 GB |
-| gemma4:12b-it-q4_K_M | 8.0 GB |
-| gemma4:e4b | 9.6 GB |
-| gemma4:31b | 20 GB |
-
-Other compatible models can be used depending on
-the server hardware and application requirements.
-
-Installing all listed models is not required.
-
-#### 6.6.4. Install OpenClaw
-
-Install OpenClaw using npm:
-
-```bash
 npm install -g openclaw@2026.11.7
-```
-
-Verify the installation:
-
-```bash
-openclaw --version
-```
-
-Initialize the OpenClaw environment:
-
-```bash
 openclaw onboard
 ```
 
-During the initialization process:
+During onboarding, select Ollama, choose an installed model, configure the local Gateway with authentication and install its user service. Choose a smaller compatible model if server resources are limited.
 
-- Configure Ollama as the local AI model provider.
-- Select an available local AI model.
-- Configure a local OpenClaw Gateway.
-- Enable Gateway authentication.
-- Install and enable the Gateway background service.
-
-The reference implementation uses OpenClaw version 2026.11.7.
-
-#### 6.6.5. Configure the AI Agent
-
-Configure Ollama as the local AI model provider
-in OpenClaw.
-
-The reference AI agent configuration is:
-
-| Parameter | Configuration |
-|-----------|---------------|
-| Model provider | Ollama |
-| Ollama API | http://127.0.0.1:11434 |
-| Default model | gemma4:12b-it-q4_K_M |
-| Gateway address | 127.0.0.1 |
-| Gateway port | 18789 |
-| Agent | main |
-| Session key | agent:main:main |
-
-List the available Ollama models:
+| Setting | Reference value |
+|---|---|
+| Ollama API | `http://127.0.0.1:11434` |
+| Default model | `gemma4:12b-it-q4_K_M` |
+| Gateway / Dashboard | `127.0.0.1:18789` |
+| Gateway WebSocket | `ws://127.0.0.1:18789` |
+| Agent / session | `main` / `agent:main:main` |
 
 ```bash
 openclaw models list --provider ollama
-```
-
-Set the default AI model:
-
-```bash
 openclaw models set ollama/gemma4:12b-it-q4_K_M
-```
-
-Verify the model configuration:
-
-```bash
 openclaw models status
+openclaw gateway status
 ```
 
-The OpenClaw Gateway uses the following local interfaces:
+Keep the Gateway local and authenticated. Never commit authentication tokens or passwords. Check that `server/src/ai_request_node/ai_request_node/request_node.py` and `server/src/ai_response/ai_response/ai_response.py` use the correct session, Gateway address and authentication mechanism for the installed version.
 
-| Interface | Address |
-|-----------|---------|
-| WebSocket Gateway | ws://127.0.0.1:18789 |
-| Web Dashboard | http://127.0.0.1:18789/ |
+<details>
+<summary>9.2. Advanced: allow the OpenClaw Gateway to access the server ROS 2 environment</summary>
 
-Keep the Gateway bound to the loopback interface
-and enable authentication.
-
-Authentication tokens and passwords must not be stored
-directly in the project source code or Git repository.
-
-#### 6.6.6. ROS 2 Integration
-
-To enable AI agent interaction with ROS 2, the OpenClaw
-Gateway must have access to the ROS 2 environment when
-executing ROS 2 commands.
-
-The server uses the following ROS 2 configuration:
-
-| Parameter | Value |
-|-----------|-------|
-| ROS Distribution | Humble |
-| ROS_DOMAIN_ID | 73 |
-| ROS_LOCALHOST_ONLY | 1 |
-
-**Step 1: Create the Gateway Startup Script**
-
-Identify the Node.js and OpenClaw executables:
-
-```bash
-command -v node
-command -v openclaw
-```
-
-Create a directory for the startup script:
+Create `~/.local/bin/openclaw-gateway-with-ros.sh` after building the server workspace. The script below uses the existing Being2 workspace; change the path to `$HOME/ros2-zenoh-client-server/server/install/setup.bash` for a fresh clone. Do not replace a working Gateway configuration unnecessarily:
 
 ```bash
 mkdir -p ~/.local/bin
-```
-
-Create the startup script:
-
-```bash
 nano ~/.local/bin/openclaw-gateway-with-ros.sh
 ```
 
-Add the following content:
+Script content:
 
 ```bash
 #!/usr/bin/env bash
-
 set -e
-
 source /opt/ros/humble/setup.bash
-
-if [ -f "$HOME/ros2-zenoh-client-server/server/install/setup.bash" ]; then
-    source "$HOME/ros2-zenoh-client-server/server/install/setup.bash"
-fi
-
+source "$HOME/nvidia_communication_ros2_server/install/setup.bash"
 export ROS_DOMAIN_ID=73
 export ROS_LOCALHOST_ONLY=1
-
 exec openclaw gateway --port 18789
 ```
 
-Save the script and make it executable:
+Make the script executable and edit the Gateway service:
 
 ```bash
 chmod +x ~/.local/bin/openclaw-gateway-with-ros.sh
-```
-
-Ensure that Node.js and OpenClaw are available in the
-PATH of the Gateway service.
-
-If Node.js is installed through NVM, include the
-corresponding Node.js binary directory in the service PATH.
-
-**Step 2: Configure the Gateway Service**
-
-Create a systemd user service override:
-
-```bash
 systemctl --user edit openclaw-gateway.service
 ```
 
-Add the following configuration:
+Add this override (preserve any required authentication settings and environment from onboarding):
 
 ```ini
 [Service]
@@ -886,791 +444,186 @@ ExecStart=
 ExecStart=%h/.local/bin/openclaw-gateway-with-ros.sh
 ```
 
-If the existing service PATH does not include the Node.js
-installation directory, add it using the actual path
-identified in Step 1.
-
-Reload the systemd configuration:
+Ensure the service PATH includes the real Node.js and OpenClaw executable directories, especially when using NVM. Use `command -v node` and `command -v openclaw` to locate them. Match the ROS domain and workspace path to the server configuration.
 
 ```bash
 systemctl --user daemon-reload
-```
-
-Enable and restart the Gateway service:
-
-```bash
 systemctl --user enable openclaw-gateway.service
 systemctl --user restart openclaw-gateway.service
-```
-
-Check the service status:
-
-```bash
-systemctl --user status openclaw-gateway.service
-```
-
-Verify the Gateway connection:
-
-```bash
 openclaw gateway status
 ```
 
-If the service fails to start, inspect its logs:
+Only grant required ROS 2 tool permissions. Test with read-only commands such as `ros2 topic list` before allowing robot control.
 
-```bash
-journalctl --user -u openclaw-gateway.service -n 50
-```
+</details>
 
-**Step 3: Configure ROS 2 Communication**
-
-The AI agent integration consists of the following
-ROS 2 packages:
-
-| Package | Function |
-|---------|----------|
-| ai_request_node | Forward AI requests to OpenClaw |
-| ai_response | Receive AI responses from OpenClaw |
-| server_send_client | Send AI responses to the client through Zenoh |
-
-Both AI request and response nodes use the same session:
-
-```text
-agent:main:main
-```
-
-The AI response node connects to the local OpenClaw
-Gateway through WebSocket:
-
-```text
-ws://127.0.0.1:18789
-```
-
-The corresponding configuration is defined in:
-
-```text
-server/src/ai_request_node/ai_request_node/request_node.py
-
-server/src/ai_response/ai_response/ai_response.py
-```
-
-Ensure that the session key and Gateway address are
-consistent with the OpenClaw configuration.
-
-The Gateway authentication settings must also be
-compatible with the AI request and response nodes.
-
-ROS 2 command execution requires the appropriate
-OpenClaw tool permissions.
-
-This configuration provides a foundation for AI agent
-interaction with ROS 2 topics and robotic applications.
-
-#### 6.6.7. Verify AI Agent Integration
-
-Verify the Ollama service:
+### 9.3. Verify AI services
 
 ```bash
 systemctl is-active ollama
-```
-
-Verify the installed AI models:
-
-```bash
-ollama list
-```
-
-Verify the OpenClaw model configuration:
-
-```bash
-openclaw models status
-```
-
-Check the OpenClaw Gateway status:
-
-```bash
+curl http://127.0.0.1:11434/api/tags
 openclaw gateway status
-```
-
-Ensure that the Gateway service is running and
-the connectivity check is successful.
-
-Open the OpenClaw web dashboard:
-
-```bash
 openclaw dashboard
 ```
 
-Alternatively, open the terminal user interface:
+Send a test message in the dashboard first. Then test the ROS 2/Zenoh response path in Section 11. A working dashboard alone does not verify the bridge.
 
-```bash
-openclaw tui
-```
+## 10. ROS 2 Topics and Data Flow
 
-Send a test message to verify that the AI agent
-can communicate with the selected Ollama model.
-
-To verify basic ROS 2 interaction, request the AI agent
-to list the available ROS 2 topics using:
-
-```bash
-ros2 topic list
-```
-
-This test requires the ROS 2 environment and appropriate
-command execution permissions.
-
-The complete integration between ROS 2, Zenoh,
-OpenClaw, and Ollama will be verified after starting
-the system as described in Sections 6.7 and 6.8.
-
-### 6.7. Running the System
-
-After completing the installation and configuration steps,
-the client–server communication system can be started.
-
-Start the server before starting the client to ensure
-that the Zenoh Router and server-side services are available.
-
-The client and server backends and graphical user interfaces
-are executed in separate terminals.
-
-#### 6.7.1. Start AI Services
-
-Perform the following steps on the server machine.
-
-Start the Ollama service:
-
-```bash
-sudo systemctl start ollama
-```
-
-Start the OpenClaw Gateway service:
-
-```bash
-systemctl --user start openclaw-gateway.service
-```
-
-Verify that the Ollama service is running:
-
-```bash
-systemctl is-active ollama
-```
-
-Verify the OpenClaw Gateway:
-
-```bash
-openclaw gateway status
-```
-
-Ensure that both services are running before starting
-the server backend.
-
-#### 6.7.2. Start the Server Backend
-
-On the server machine, open Terminal 1.
-
-Navigate to the server workspace:
-
-```bash
-cd ~/ros2-zenoh-client-server/server
-```
-
-Source the ROS 2 environment and server workspace:
-
-```bash
-source /opt/ros/humble/setup.bash
-source install/setup.bash
-```
-
-Configure the ROS 2 environment:
-
-```bash
-export ROS_DOMAIN_ID=73
-export ROS_LOCALHOST_ONLY=1
-```
-
-Start the server backend:
-
-```bash
-ros2 launch launch/server.launch.py
-```
-
-The server launch file automatically starts the following
-components:
-
-| Component | Function |
-|-----------|----------|
-| Zenoh Router | Client–server communication |
-| Text Receiver | Receive text data |
-| Image Receiver | Receive image data |
-| Video Receiver | Receive video data |
-| OpenClaw TUI | AI agent interaction |
-| AI Request Node | Forward requests to OpenClaw |
-| AI Response Node | Receive AI-generated responses |
-| Server Send Text | Send responses to the client |
-
-The Zenoh Router listens on TCP port 7447.
-
-The receiver nodes and OpenClaw TUI are started after
-a configured delay of 3 seconds.
-
-The AI communication nodes are started after
-a configured delay of 5 seconds.
-
-Keep this terminal running during system operation.
-
-Do not start `start_router.sh` separately when using
-the server launch file, as this may cause a port conflict.
-
-#### 6.7.3. Start the Server GUI
-
-On the server machine, open Terminal 2.
-
-Navigate to the server workspace:
-
-```bash
-cd ~/ros2-zenoh-client-server/server
-```
-
-Source the ROS 2 environment and server workspace:
-
-```bash
-source /opt/ros/humble/setup.bash
-source install/setup.bash
-```
-
-Configure the ROS 2 environment:
-
-```bash
-export ROS_DOMAIN_ID=73
-export ROS_LOCALHOST_ONLY=1
-```
-
-Start the server graphical user interface:
-
-```bash
-python3 UI/main.py
-```
-
-The server GUI provides an interface for:
-
-- Receiving and displaying text messages.
-- Receiving and displaying images.
-- Monitoring real-time video streams.
-- Monitoring connection status.
-- Interacting with the AI agent.
-
-Keep the server GUI running during system operation.
-
-#### 6.7.4. Start the Client Backend
-
-On the client machine, open Terminal 1.
-
-Navigate to the client workspace:
-
-```bash
-cd ~/ros2-zenoh-client-server/client
-```
-
-Source the ROS 2 environment and client workspace:
-
-```bash
-source /opt/ros/humble/setup.bash
-source install/setup.bash
-```
-
-Configure the ROS 2 environment:
-
-```bash
-export ROS_DOMAIN_ID=42
-export ROS_LOCALHOST_ONLY=1
-```
-
-Start the client backend:
-
-```bash
-ros2 launch launch/client.launch.py
-```
-
-The client launch file automatically starts the following
-ROS 2 nodes:
-
-| Node | Function |
-|------|----------|
-| zenoh_text_sender | Text transmission |
-| zenoh_image_sender | Image transmission |
-| zenoh_video_sender | Video transmission |
-| google_speech_node | Speech recognition |
-| client_receive_text | Receive responses from the server |
-
-The default speech recognition language is Vietnamese (`vi`).
-
-The text sender operates in non-interactive mode,
-allowing text messages to be submitted through the
-graphical user interface.
-
-Ensure that the microphone and camera are available
-when using speech recognition and video streaming.
-
-Keep this terminal running during system operation.
-
-#### 6.7.5. Start the Client GUI
-
-On the client machine, open Terminal 2.
-
-Navigate to the client workspace:
-
-```bash
-cd ~/ros2-zenoh-client-server/client
-```
-
-Source the ROS 2 environment and client workspace:
-
-```bash
-source /opt/ros/humble/setup.bash
-source install/setup.bash
-```
-
-Configure the ROS 2 environment:
-
-```bash
-export ROS_DOMAIN_ID=42
-export ROS_LOCALHOST_ONLY=1
-```
-
-Start the client graphical user interface:
-
-```bash
-python3 UI/main.py
-```
-
-The client GUI provides an interface for:
-
-- Sending text messages.
-- Sending images.
-- Starting and stopping video streaming.
-- Voice-based interaction.
-- Monitoring connection status and communication latency.
-- Receiving responses from the server and AI agent.
-
-Ensure that the Zenoh endpoint is configured according
-to Section 6.5.
-
-#### 6.7.6. System Startup Summary
-
-The complete system startup sequence is summarized below:
-
-| Order | Machine | Component | Command |
-|-------|---------|-----------|---------|
-| 1 | Server | Ollama | `sudo systemctl start ollama` |
-| 2 | Server | OpenClaw Gateway | `systemctl --user start openclaw-gateway.service` |
-| 3 | Server | Server Backend | `ros2 launch launch/server.launch.py` |
-| 4 | Server | Server GUI | `python3 UI/main.py` |
-| 5 | Client | Client Backend | `ros2 launch launch/client.launch.py` |
-| 6 | Client | Client GUI | `python3 UI/main.py` |
-
-The overall system operation is organized as follows:
+### 10.1. System architecture
 
 ```text
-Server Machine
-├── Ollama Service
-├── OpenClaw Gateway
-├── Terminal 1: Server Backend
-│   ├── Zenoh Router
-│   ├── Text Receiver
-│   ├── Image Receiver
-│   ├── Video Receiver
-│   ├── OpenClaw TUI
-│   ├── AI Request Node
-│   ├── AI Response Node
-│   └── Server Send Text
-│
-└── Terminal 2: Server GUI
-                │
-                │ Zenoh TCP/IP
-                │ Port 7447
-                │
-Client Machine
-├── Terminal 1: Client Backend
-│   ├── Text Sender
-│   ├── Image Sender
-│   ├── Video Sender
-│   ├── Speech Recognition
-│   └── Client Receive Text
-│
-└── Terminal 2: Client GUI
+JETSON CLIENT (ROS 2 domain 99)          BEING2 SERVER (ROS 2 domain 73)
+GUI / Camera / Microphone               GUI / AI Agent
+          |                                    ^  |
+     Local ROS 2                           Local ROS 2
+          |                                    ^  |
+ Sender / AI Receiver <-- Zenoh TCP --> Router / Receivers / AI Sender
+                           port 7447
 ```
 
-#### 6.7.7. Stop the System
+For this application, ROS 2 topics connect nodes on each side; the Jetson also permits DDS network discovery (`ROS_LOCALHOST_ONLY=0`). Zenoh keys are the remote transport channels between the client and server. A ROS 2 topic with the same name on both machines does not automatically exchange messages across the network.
 
-To stop the communication system:
+### 10.2. Client topics
 
-1. Close the client graphical user interface.
-2. Stop the client backend using `Ctrl+C`.
-3. Close the server graphical user interface.
-4. Stop the server backend using `Ctrl+C`.
+| ROS 2 topic | Message type | Publisher → Subscriber / purpose |
+|---|---|---|
+| `/robot_01/request` | `std_msgs/msg/String` | Client GUI or external ROS node → text/image/video/voice nodes; JSON commands |
+| `/robot_01/text/send` | `std_msgs/msg/String` | Speech recognition → text sender and GUI; plain transcript, automatically transmitted |
+| `/robot_01/text/response` | `std_msgs/msg/String` | Text sender → GUI; JSON acknowledgement and RTT |
+| `/robot_01/image/ack` | `std_msgs/msg/String` | Image sender → GUI; JSON acknowledgement and RTT |
+| `/robot_01/ai/text/received` | `std_msgs/msg/String` | AI response receiver → GUI or external node; returned AI text |
+| `/robot_01/voice/audio_level` | `std_msgs/msg/Float32` | Speech node → GUI; local microphone level |
+| `/robot_01/camera/local/compressed` | `sensor_msgs/msg/CompressedImage` | Video sender → GUI; local JPEG preview |
+| `/robot_01/camera/image/compressed` | `sensor_msgs/msg/CompressedImage` | External image publisher → image sender, only when configured in `topic` mode |
 
-Stopping the server backend also stops the Zenoh Router
-and the ROS 2 nodes managed by the server launch file.
+The default image sender uses `file` mode. The video sender uses a local camera by default; its optional `input_topic` parameter allows an external compressed-image stream.
 
-Close the OpenClaw TUI terminal if it remains open.
+### 10.3. Server topics
 
-If the AI services are no longer required, stop them
-on the server machine:
+| ROS 2 topic | Message type | Publisher → Subscriber / purpose |
+|---|---|---|
+| `/robot_01/text/received` | `std_msgs/msg/String` | Text receiver → GUI and AI request node; incoming plain text |
+| `/robot_01/camera/image/compressed` | `sensor_msgs/msg/CompressedImage` | Image receiver → GUI or robot application; received image |
+| `/robot_01/camera/video/compressed` | `sensor_msgs/msg/CompressedImage` | Video receiver → GUI or robot application; live JPEG frames |
+| `/robot_01/ai/text` | `std_msgs/msg/String` | AI response node → server AI text sender; AI output for the client |
+
+Compressed-image publishers use best-effort QoS. Configure external subscribers accordingly.
+
+### 10.4. Zenoh keys (between machines)
+
+| Zenoh key | Direction | Data |
+|---|---|---|
+| `nvidia/nodes/server/inbox/text` | Client → Server | Text request (JSON) |
+| `nvidia/nodes/client/inbox/response` | Server → Client | Text acknowledgement (JSON) |
+| `nvidia/nodes/server/inbox/image` | Client → Server | Image metadata and binary image |
+| `nvidia/nodes/client/inbox/image_ack` | Server → Client | Image acknowledgement (JSON) |
+| `nvidia/robot_01/ros2_native/video/jpeg` | Client → Server | JPEG video frames with header |
+| `nvidia/nodes/client/inbox/ai_text` | Server → Client | AI-generated UTF-8 text |
+
+### 10.5. Control commands (Client)
+
+Publish JSON as `std_msgs/msg/String` to `/robot_01/request`:
+
+| JSON payload | Action |
+|---|---|
+| `{"command":"SEND_TEXT","text":"Hello Server"}` | Send a text message |
+| `{"command":"SEND_IMAGE"}` | Send the selected/configured image (newest file in default file mode) |
+| `{"command":"VIDEO_ON"}` | Start video streaming |
+| `{"command":"VIDEO_OFF"}` | Stop video streaming |
+| `{"command":"VOICE_ON","language":"en"}` | Start speech recognition |
+| `{"command":"VOICE_OFF"}` | Stop speech recognition |
+| `{"command":"VOICE_LANGUAGE","language":"vi"}` | Change language while voice is off |
+
+Voice language values: `vi` (Vietnamese), `en` (English), `tw` (Traditional Chinese, Taiwan). The video sender in the reference code starts with streaming enabled; use `VIDEO_OFF` to stop it.
+
+For example, send text without the GUI from a correctly sourced client terminal while the backend is running:
 
 ```bash
-systemctl --user stop openclaw-gateway.service
-sudo systemctl stop ollama
+ros2 topic pub --once /robot_01/request std_msgs/msg/String \
+  "{data: '{\"command\":\"SEND_TEXT\",\"text\":\"Hello Server\"}'}"
 ```
 
-The AI services can remain running for future use.
+### 10.6. How data travels
 
-After starting the complete system, follow Section 6.8
-to verify communication and AI agent functionality.
+| Function | Data flow |
+|---|---|
+| Text | Client GUI → `/robot_01/request` → text sender → Zenoh → server text receiver → `/robot_01/text/received` → server GUI |
+| Text ACK | Server text receiver → Zenoh → client text sender → `/robot_01/text/response` → client GUI |
+| Image | `SEND_IMAGE` → client image sender → Zenoh → server image receiver → saved file and image topic; ACK returns to `/robot_01/image/ack` |
+| Video | Client camera or configured ROS input → video sender → Zenoh → server video receiver → `/robot_01/camera/video/compressed` → server GUI |
+| Voice | Microphone → speech recognition → `/robot_01/text/send` → text sender → same text transport path |
+| AI | Server `/robot_01/text/received` → AI request node → OpenClaw/Ollama → AI response node → `/robot_01/ai/text` → Zenoh → client `/robot_01/ai/text/received` |
 
-### 6.8. System Verification
+A text ACK confirms receipt of a text request; it is not the AI-generated reply. Voice transcripts are already sent automatically by the text sender; do not publish the same transcript again from the GUI.
 
-After starting the complete system, perform the following
-tests to verify communication, graphical user interfaces,
-speech recognition, and AI agent integration.
+## 11. System Verification
 
-Ensure that both the client and server backends and
-graphical user interfaces are running.
-
-#### 6.8.1. System Status Verification
-
-Verify the active ROS 2 nodes on each machine.
-
-On the server machine:
+Start both backends and GUIs using Section 6. In each diagnostic terminal, source the corresponding workspace and set the same ROS environment as its backend: Jetson `99/0`, Being2 `73/1` (domain/localhost-only). If switching ROS domains in an existing terminal, stop any stale ROS 2 CLI daemon if necessary with `ros2 daemon stop`, then check the graph again.
 
 ```bash
-cd ~/ros2-zenoh-client-server/server
-
-source /opt/ros/humble/setup.bash
-source install/setup.bash
-
-export ROS_DOMAIN_ID=73
-export ROS_LOCALHOST_ONLY=1
-
 ros2 node list
 ros2 topic list
 ```
 
-On the client machine:
+| Function | Test | Expected result |
+|---|---|---|
+| Network | Client GUI connection test and `nc` (Section 7.5) | Server router reachable |
+| Text | Send `Hello Server` from client | Server displays text; client receives ACK/RTT |
+| Image | Put a JPG/PNG into configured client image folder and send | Server displays/saves image; client receives ACK |
+| Video | Start streaming with camera connected | Server displays live frames |
+| Voice | Select language and start listening | Transcript appears and is transmitted |
+| AI | Send a simple question | AI response arrives on client AI topic |
+
+**Useful monitoring commands — Client:**
 
 ```bash
-cd ~/ros2-zenoh-client-server/client
-
-source /opt/ros/humble/setup.bash
-source install/setup.bash
-
-export ROS_DOMAIN_ID=42
-export ROS_LOCALHOST_ONLY=1
-
-ros2 node list
-ros2 topic list
-```
-
-Verify that the required ROS 2 nodes and topics
-are available on each machine.
-
-Check the Zenoh Router on the server:
-
-```bash
-ss -ltnp | grep ':7447'
-```
-
-Check the connection status using the graphical
-user interfaces.
-
-#### 6.8.2. Text Communication
-
-Perform the following steps:
-
-1. Open the client GUI.
-2. Enter a text message.
-3. Send the message to the server.
-4. Verify that the message appears in the server GUI.
-5. Verify the acknowledgement or response on the client.
-
-Example test message:
-
-```text
-Hello, Server!
-```
-
-The corresponding ROS 2 topics include:
-
-| Topic | Function |
-|-------|----------|
-| /robot_01/text/send | Client text transmission |
-| /robot_01/text/received | Server text reception |
-| /robot_01/text/response | Communication response |
-
-Expected result:
-
-- The server successfully receives the text message.
-- The client receives the corresponding acknowledgement
-  or response.
-- The communication status and latency are updated.
-
-#### 6.8.3. Image Transmission
-
-Perform the following steps:
-
-1. Open the client GUI.
-2. Select an image from the configured image directory.
-3. Send the image to the server.
-4. Verify that the image is received successfully.
-5. Check the received-image directory on the server.
-
-The image communication topic is:
-
-```text
-/robot_01/camera/image/compressed
-```
-
-Check the received images:
-
-```bash
-ls -lh ~/ros2-zenoh-client-server/server/received_images/
-```
-
-Expected result:
-
-- The selected image is successfully transmitted.
-- The server receives and processes the image.
-- The received image is displayed or saved according
-  to the configured receiver settings.
-
-#### 6.8.4. Video Streaming
-
-Perform the following steps:
-
-1. Connect an available camera to the client machine.
-2. Open the client GUI.
-3. Enable video streaming.
-4. Observe the video stream on the server GUI.
-5. Disable video streaming after completing the test.
-
-The video communication topic is:
-
-```text
-/robot_01/camera/video/compressed
-```
-
-The video topic frequency can be monitored on the
-corresponding ROS 2 workspace where the topic is published:
-
-```bash
-ros2 topic hz /robot_01/camera/video/compressed
-```
-
-The reference video configuration is:
-
-| Parameter | Value |
-|-----------|-------|
-| Resolution | 640 × 480 pixels |
-| Frame rate | Approximately 30 FPS |
-| Compression | JPEG |
-| Communication middleware | Zenoh |
-
-Expected result:
-
-- The client captures and transmits video frames.
-- The server displays the incoming video stream.
-- Video transmission operates continuously under
-  suitable network conditions.
-
-#### 6.8.5. Speech Recognition
-
-Ensure that a microphone is available on the client
-machine and that Internet access is available for
-the online speech recognition service.
-
-Perform the following steps:
-
-1. Open the client GUI.
-2. Select the available speech recognition language.
-3. Enable voice interaction.
-4. Speak a short sentence into the microphone.
-5. Verify the recognized text.
-6. Verify that the recognized text can be transmitted
-   to the server.
-
-The supported recognition languages include:
-
-| Language | Language Code |
-|----------|---------------|
-| Vietnamese | vi-VN |
-| English | en-US |
-| Traditional Chinese (Taiwan) | zh-TW |
-
-The default language configured in the client launch
-file is Vietnamese.
-
-Expected result:
-
-- The microphone captures the user's voice.
-- Speech is converted into text.
-- The recognized text is processed and transmitted
-  through the communication system.
-
-Speech recognition performance depends on microphone
-quality, environmental noise, and network conditions.
-
-#### 6.8.6. AI Agent Interaction
-
-Ensure that Ollama and the OpenClaw Gateway are running
-on the server machine.
-
-Verify the AI services:
-
-```bash
-systemctl is-active ollama
-openclaw gateway status
-openclaw models status
-```
-
-Perform the following steps:
-
-1. Enter an AI request through the client GUI.
-2. Send the request to the server.
-3. Verify that the AI request node forwards the request
-   to OpenClaw.
-4. Observe the AI agent processing the request.
-5. Verify that the AI-generated response is received
-   by the client.
-
-Example AI request:
-
-```text
-Introduce yourself and explain your role in this system.
-```
-
-The corresponding ROS 2 topics include:
-
-| Topic | Function |
-|-------|----------|
-| /robot_01/text/received | Incoming request on the server |
-| /robot_01/ai/text | AI response on the server |
-| /robot_01/ai/text/received | AI response on the client |
-
-Monitor the AI response on the server:
-
-```bash
-ros2 topic echo /robot_01/ai/text
-```
-
-Monitor the AI response on the client:
-
-```bash
+ros2 topic echo /robot_01/text/response
+ros2 topic echo /robot_01/image/ack
 ros2 topic echo /robot_01/ai/text/received
 ```
 
-To verify basic ROS 2 interaction, submit the following
-request to the AI agent:
-
-```text
-List the available ROS 2 topics on the server.
-```
-
-This test requires the ROS 2 environment and appropriate
-OpenClaw command execution permissions.
-
-Expected result:
-
-- The AI request is successfully forwarded to OpenClaw.
-- Ollama processes the request using the selected model.
-- The AI-generated response is published to ROS 2.
-- The response is transmitted to the client through Zenoh.
-- The client GUI displays the received response.
-
-#### 6.8.7. Communication Performance
-
-Communication performance can be evaluated using
-the graphical user interfaces and ROS 2 monitoring tools.
-
-The following parameters can be monitored:
-
-| Parameter | Description |
-|-----------|-------------|
-| Connection Status | Availability of the communication connection |
-| Text RTT | Text communication round-trip time |
-| Image RTT | Image communication round-trip time |
-| Video Frame Rate | Number of video frames received per second |
-| AI Response Time | Time required to process and return an AI response |
-
-The reference experimental results obtained during
-project development include:
-
-| Test | Reference Result |
-|------|------------------|
-| Text communication RTT | Approximately 2–3 ms under LAN conditions |
-| Video resolution | 640 × 480 pixels |
-| Video frame rate | Approximately 30 FPS |
-
-These results represent measurements obtained under
-the tested hardware and network conditions.
-
-Actual performance may vary depending on:
-
-- Network bandwidth and latency.
-- Client and server hardware resources.
-- Image resolution and video compression.
-- AI model size and computational requirements.
-- Concurrent system workloads.
-
-#### 6.8.8. Troubleshooting
-
-If a function does not operate as expected,
-check the corresponding configuration and terminal logs.
-
-| Problem | Possible Solution |
-|---------|-------------------|
-| Client cannot connect to server | Verify the server IP address, network connection, and TCP port 7447. |
-| Zenoh Router fails to start | Check whether port 7447 is already in use. |
-| ROS 2 package not found | Build the workspace and source install/setup.bash. |
-| ROS 2 topics are unavailable | Verify ROS_DOMAIN_ID and ROS_LOCALHOST_ONLY. |
-| GUI fails to start | Verify Python dependencies and the graphical desktop environment. |
-| Image transmission fails | Check image paths, directory permissions, and receiver logs. |
-| Video streaming fails | Check camera availability and network connectivity. |
-| Speech recognition fails | Check the microphone, language configuration, and Internet connection. |
-| AI agent does not respond | Verify Ollama, OpenClaw Gateway, and model configuration. |
-| AI response is not received | Check Gateway authentication, session key, ROS 2 topics, and Zenoh connection. |
-
-Useful diagnostic commands:
+**Useful monitoring commands — Server:**
 
 ```bash
-ros2 node list
+ros2 topic echo /robot_01/text/received
+ros2 topic hz /robot_01/camera/video/compressed
+ros2 topic echo /robot_01/ai/text
+ls -lh ~/nvidia_communication_ros2_server/received_images/  # or the configured save_dir
+```
+
+Run each monitoring command in its own terminal or stop it with `Ctrl+C` before running another. Use `ros2 topic info -v TOPIC_NAME` (replace `TOPIC_NAME`) to inspect publishers, subscribers and QoS. The reference LAN tests reported text RTT of 2–3 ms and 640 × 480 video at approximately 30 FPS; performance depends on the network and hardware.
+
+## 12. Troubleshooting
+
+| Problem | What to check |
+|---|---|
+| Client cannot connect | Actual server IP, tailnet access, firewall and TCP port 7447 |
+| Client GUI connected but server GUI disconnected | Old `ROUTER_HOST` in server GUI; use loopback and restart GUI |
+| TCP connected but no data | Actual endpoints in all sender/receiver nodes, matching Zenoh keys, ROS domain, node logs and ACK topics |
+| Duplicate messages or requests | Run each backend only once; on Jetson use domain 99 to check duplicate nodes and extra publisher processes |
+| Router cannot start | Check existing listener with `ss -ltnp`; do not start a second router |
+| ROS package not found | Build and source the correct workspace |
+| GUI starts but no local topics | Match `ROS_DOMAIN_ID` and `ROS_LOCALHOST_ONLY` across local terminals |
+| Image sender stops or cannot find files | Correct `image_dir`, JPG/PNG files and access permissions |
+| Video fails | Correct camera index/device permissions; check camera use by other programs |
+| Voice fails | Microphone, Internet access, model download, dependencies and selected language |
+| AI ACK arrives but no AI response | Check Ollama, Gateway authentication/session, request/response node logs and AI topics separately |
+
+Useful diagnostics:
+
+```bash
+ros2 node list | sort | uniq -c
 ros2 topic list
 ros2 doctor --report
 ```
 
-Check the Zenoh Router:
+On the server:
 
 ```bash
 ss -ltnp | grep ':7447'
-```
-
-Check the Ollama service:
-
-```bash
-systemctl status ollama
-```
-
-Check the OpenClaw Gateway:
-
-```bash
 openclaw gateway status
-```
-
-Inspect Gateway service logs:
-
-```bash
 journalctl --user -u openclaw-gateway.service -n 50
 ```
 
-Successful completion of the verification tests confirms
-the functionality of the tested client–server communication
-and AI agent integration features.
+For a fresh deployment, validate text first, then image/video/voice, and finally AI. A GUI status indicator or successful TCP connection alone is not proof of end-to-end communication.
